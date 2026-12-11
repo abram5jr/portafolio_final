@@ -232,13 +232,26 @@
             margin-bottom: 12px;
             transition: 0.3s;
             word-wrap: break-word;
-            word-break: break-all;
+            word-break: break-word;
             white-space: normal;
         }
         .archivo-box:hover {
             border-color: var(--neon-cyan);
             background-color: rgba(0, 243, 255, 0.05);
         }
+
+        .recurso-badge {
+            display: inline-block;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.65rem;
+            padding: 2px 8px;
+            border-radius: 4px;
+            margin-bottom: 6px;
+            letter-spacing: 1px;
+        }
+        .badge-apk { background: rgba(57, 255, 20, 0.15); color: var(--neon-green); border: 1px solid var(--neon-green); }
+        .badge-zip { background: rgba(0, 243, 255, 0.15); color: var(--neon-cyan); border: 1px solid var(--neon-cyan); }
+        .badge-link { background: rgba(188, 19, 254, 0.15); color: #e284ff; border: 1px solid var(--neon-purple); }
 
         .btn-action-view {
             border: 1px solid var(--neon-cyan);
@@ -261,6 +274,17 @@
             transition: 0.3s;
         }
         .btn-action-download:hover { background: var(--neon-purple); color: #fff; }
+
+        .btn-action-apk {
+            border: 1px solid var(--neon-green);
+            color: var(--neon-green);
+            background: rgba(57, 255, 20, 0.08);
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            font-family: 'Orbitron', sans-serif;
+            transition: 0.3s;
+        }
+        .btn-action-apk:hover { background: var(--neon-green); color: #000; box-shadow: 0 0 15px rgba(57, 255, 20, 0.5); }
     </style>
 </head>
 <body>
@@ -303,15 +327,11 @@
 
     <div class="row g-4">
         <%
-            try {
-                Conexion conexionDB = new Conexion();
-                Connection con = conexionDB.getConnection();
-                
-                String sqlSemanas = "SELECT * FROM semanas ORDER BY numero_semana ASC";
-                PreparedStatement psSemanas = con.prepareStatement(sqlSemanas);
-                ResultSet rsSemanas = psSemanas.executeQuery();
-                
-                while(rsSemanas.next()) {
+            try (Connection con = new Conexion().getConnection();
+                 PreparedStatement psSemanas = con.prepareStatement("SELECT * FROM semanas ORDER BY numero_semana ASC");
+                 ResultSet rsSemanas = psSemanas.executeQuery()) {
+
+                while (rsSemanas.next()) {
                     int idSemana = rsSemanas.getInt("id");
                     int numeroSemana = rsSemanas.getInt("numero_semana");
                     String tituloSemana = rsSemanas.getString("titulo_semana");
@@ -335,11 +355,6 @@
                                 
                                 <%
                                     // Variables para el modal y la vista previa
-                                    String sqlEvidencias = "SELECT * FROM evidencias WHERE semana_id = ?";
-                                    PreparedStatement psEvidencias = con.prepareStatement(sqlEvidencias);
-                                    psEvidencias.setInt(1, idSemana);
-                                    ResultSet rsEvidencias = psEvidencias.executeQuery();
-                                    
                                     StringBuilder htmlActividades = new StringBuilder();
                                     StringBuilder htmlTareas = new StringBuilder();
                                     StringBuilder htmlPreview = new StringBuilder();
@@ -347,39 +362,85 @@
                                     boolean hayActividades = false;
                                     boolean hayTareas = false;
                                     boolean hayPreview = false;
-                                    
-                                    while(rsEvidencias.next()) {
-                                        String categoria = rsEvidencias.getString("categoria_archivo");
-                                        String nombreArc = rsEvidencias.getString("nombre_archivo");
-                                        String rutaArc = rsEvidencias.getString("ruta_archivo");
-                                        
-                                        // Armamos la vista previa compacta para la tarjeta (Hover)
-                                        hayPreview = true;
-                                        String icono = categoria.equals("ACTIVIDAD") ? "📄" : "🖼️";
-                                        htmlPreview.append("<div class='preview-item'>").append(icono).append(" ").append(nombreArc).append("</div>");
-                                        
-                                        // Armamos los bloques complejos para la pantalla emergente
-                                        String botones = "<div class='mt-3 d-flex gap-2'>" +
-                                                         "<a href='" + rutaArc + "' target='_blank' class='btn btn-action-view py-1 px-3'>👁️ Visualizar</a>" +
-                                                         "<a href='" + rutaArc + "' download class='btn btn-action-download py-1 px-3'>⬇️ Descargar</a>" +
-                                                         "</div>";
-                                        
-                                        String itemHTML = "<div class='archivo-box'>" +
-                                                          "<span class='text-white' style='font-size: 0.9rem;'>" + nombreArc + "</span>" +
-                                                          botones + 
-                                                          "</div>";
-                                        
-                                        if(categoria.equals("ACTIVIDAD")) {
-                                            htmlActividades.append(itemHTML);
-                                            hayActividades = true;
-                                        } else if(categoria.equals("TAREA")) {
-                                            htmlTareas.append(itemHTML);
-                                            hayTareas = true;
+
+                                    try (PreparedStatement psEvidencias = con.prepareStatement("SELECT * FROM evidencias WHERE semana_id = ?")) {
+                                        psEvidencias.setInt(1, idSemana);
+                                        try (ResultSet rsEvidencias = psEvidencias.executeQuery()) {
+                                            while (rsEvidencias.next()) {
+                                                String categoria = rsEvidencias.getString("categoria_archivo");
+                                                String nombreArc = rsEvidencias.getString("nombre_archivo");
+                                                String rutaArc = rsEvidencias.getString("ruta_archivo") != null ? rsEvidencias.getString("ruta_archivo") : "#";
+                                                String rutaLower = rutaArc.toLowerCase();
+
+                                                // Detectamos el tipo de evidencia
+                                                boolean esApk = rutaLower.endsWith(".apk") || rutaLower.contains(".apk?");
+                                                boolean esZip = rutaLower.endsWith(".zip") || rutaLower.endsWith(".rar") || rutaLower.endsWith(".7z") || rutaLower.contains(".zip?");
+                                                boolean esCloudinary = rutaLower.contains("res.cloudinary.com");
+                                                boolean esEnlace = !esCloudinary && !esApk && !esZip;
+
+                                                // Armamos la vista previa compacta para la tarjeta (Hover)
+                                                hayPreview = true;
+                                                String icono;
+                                                if (esApk) {
+                                                    icono = "🤖";
+                                                } else if (esZip) {
+                                                    icono = "📦";
+                                                } else if (esEnlace) {
+                                                    icono = "🔗";
+                                                } else {
+                                                    icono = categoria.equals("ACTIVIDAD") ? "📄" : "🖼️";
+                                                }
+                                                htmlPreview.append("<div class='preview-item'>").append(icono).append(" ").append(nombreArc).append("</div>");
+
+                                                // Armamos los bloques y botones según el tipo de recurso
+                                                String etiquetaTipo = "";
+                                                String botones;
+
+                                                if (esApk) {
+                                                    etiquetaTipo = "<div><span class='recurso-badge badge-apk'>🤖 APP ANDROID (.APK)</span></div>";
+                                                    botones = "<div class='mt-3 d-flex flex-wrap gap-2'>" +
+                                                              "<a href='" + rutaArc + "' download class='btn btn-action-apk py-1 px-3'>⬇️ Descargar APK</a>" +
+                                                              "</div>";
+                                                } else if (esZip) {
+                                                    etiquetaTipo = "<div><span class='recurso-badge badge-zip'>📦 ARCHIVO COMPRIMIDO</span></div>";
+                                                    botones = "<div class='mt-3 d-flex flex-wrap gap-2'>" +
+                                                              "<a href='" + rutaArc + "' download class='btn btn-action-download py-1 px-3'>⬇️ Descargar Archivo</a>" +
+                                                              "</div>";
+                                                } else if (esEnlace) {
+                                                    etiquetaTipo = "<div><span class='recurso-badge badge-link'>🔗 ENLACE EXTERNO</span></div>";
+                                                    botones = "<div class='mt-3 d-flex flex-wrap gap-2'>" +
+                                                              "<a href='" + rutaArc + "' target='_blank' rel='noopener noreferrer' class='btn btn-action-view py-1 px-3'>🔗 Abrir Enlace</a>" +
+                                                              "</div>";
+                                                } else {
+                                                    // Para imágenes/PDFs en Cloudinary forzamos la descarga real en PC y móvil con fl_attachment
+                                                    String rutaDescarga = rutaArc.contains("/image/upload/")
+                                                            ? rutaArc.replace("/image/upload/", "/image/upload/fl_attachment/")
+                                                            : rutaArc;
+                                                    botones = "<div class='mt-3 d-flex flex-wrap gap-2'>" +
+                                                              "<a href='" + rutaArc + "' target='_blank' rel='noopener noreferrer' class='btn btn-action-view py-1 px-3'>👁️ Visualizar</a>" +
+                                                              "<a href='" + rutaDescarga + "' download class='btn btn-action-download py-1 px-3'>⬇️ Descargar</a>" +
+                                                              "</div>";
+                                                }
+
+                                                String itemHTML = "<div class='archivo-box'>" +
+                                                                  etiquetaTipo +
+                                                                  "<span class='text-white' style='font-size: 0.9rem;'>" + nombreArc + "</span>" +
+                                                                  botones + 
+                                                                  "</div>";
+
+                                                if (categoria.equals("ACTIVIDAD")) {
+                                                    htmlActividades.append(itemHTML);
+                                                    hayActividades = true;
+                                                } else if (categoria.equals("TAREA")) {
+                                                    htmlTareas.append(itemHTML);
+                                                    hayTareas = true;
+                                                }
+                                            }
                                         }
                                     }
-                                    
+
                                     // Pintamos la lista en el hover
-                                    if(hayPreview) {
+                                    if (hayPreview) {
                                         out.print(htmlPreview.toString());
                                     } else {
                                         out.print("<div class='preview-item fst-italic' style='border-left-color: #555;'>Sin archivos asignados.</div>");
@@ -429,7 +490,7 @@
                                         <h6 class="mb-3" style="font-family: 'Orbitron'; font-size: 0.9rem; color: var(--neon-purple);">
                                             <span style="border-bottom: 2px solid var(--neon-purple); padding-bottom: 4px;">ACTIVIDADES</span>
                                         </h6>
-                                        <% if(hayActividades) { out.print(htmlActividades.toString()); } else { %>
+                                        <% if (hayActividades) { out.print(htmlActividades.toString()); } else { %>
                                             <p class="text-secondary small fst-italic">No hay actividades registradas.</p>
                                         <% } %>
                                     </div>
@@ -439,7 +500,7 @@
                                         <h6 class="mb-3" style="font-family: 'Orbitron'; font-size: 0.9rem; color: var(--neon-green);">
                                             <span style="border-bottom: 2px solid var(--neon-green); padding-bottom: 4px;">TAREAS ASIGNADAS</span>
                                         </h6>
-                                        <% if(hayTareas) { out.print(htmlTareas.toString()); } else { %>
+                                        <% if (hayTareas) { out.print(htmlTareas.toString()); } else { %>
                                             <p class="text-secondary small fst-italic">No hay tareas registradas.</p>
                                         <% } %>
                                     </div>
