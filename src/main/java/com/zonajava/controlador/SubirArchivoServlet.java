@@ -43,6 +43,8 @@ public class SubirArchivoServlet extends HttpServlet {
             int idSemana = Integer.parseInt(request.getParameter("semana"));
             String categoria = request.getParameter("categoria");
             String tituloArchivo = request.getParameter("tituloArchivo");
+            String descripcionArchivo = request.getParameter("descripcionArchivo");
+            descripcionArchivo = (descripcionArchivo != null) ? descripcionArchivo.trim() : "";
             String tipoRecurso = request.getParameter("tipoRecurso");
             String rutaFinal;
 
@@ -111,15 +113,16 @@ public class SubirArchivoServlet extends HttpServlet {
                 rutaFinal = uploadResult.get("secure_url").toString();
             }
 
-            // 5. Registrar la evidencia en TiDB con el enlace absoluto o URL
+            // 5. Registrar la evidencia en TiDB con título, descripción y enlace/archivo
             try (Connection con = new Conexion().getConnection();
                  PreparedStatement ps = con.prepareStatement(
-                     "INSERT INTO evidencias (semana_id, categoria_archivo, nombre_archivo, ruta_archivo) VALUES (?, ?, ?, ?)"
+                     "INSERT INTO evidencias (semana_id, categoria_archivo, nombre_archivo, descripcion, ruta_archivo) VALUES (?, ?, ?, ?, ?)"
                  )) {
                 ps.setInt(1, idSemana);
                 ps.setString(2, categoria);
                 ps.setString(3, tituloArchivo);
-                ps.setString(4, rutaFinal);
+                ps.setString(4, descripcionArchivo);
+                ps.setString(5, rutaFinal);
                 ps.executeUpdate();
             }
 

@@ -368,7 +368,8 @@
                                         try (ResultSet rsEvidencias = psEvidencias.executeQuery()) {
                                             while (rsEvidencias.next()) {
                                                 String categoria = rsEvidencias.getString("categoria_archivo");
-                                                String nombreArc = rsEvidencias.getString("nombre_archivo");
+                                                String nombreArc = rsEvidencias.getString("nombre_archivo") != null ? rsEvidencias.getString("nombre_archivo") : "";
+                                                String descArc = rsEvidencias.getString("descripcion");
                                                 String rutaArc = rsEvidencias.getString("ruta_archivo") != null ? rsEvidencias.getString("ruta_archivo") : "#";
                                                 String rutaLower = rutaArc.toLowerCase();
 
@@ -391,6 +392,17 @@
                                                     icono = categoria.equals("ACTIVIDAD") ? "📄" : "🖼️";
                                                 }
                                                 htmlPreview.append("<div class='preview-item'>").append(icono).append(" ").append(nombreArc).append("</div>");
+
+                                                // Bloque de descripción (solo si el registro tiene texto)
+                                                String descHTML = "";
+                                                if (descArc != null && !descArc.trim().isEmpty()) {
+                                                    String descLimpia = descArc.trim()
+                                                            .replace("&", "&amp;")
+                                                            .replace("<", "&lt;")
+                                                            .replace(">", "&gt;")
+                                                            .replace("\n", "<br>");
+                                                    descHTML = "<p class='text-secondary small mt-2 mb-0' style='line-height: 1.5; font-size: 0.8rem;'>" + descLimpia + "</p>";
+                                                }
 
                                                 // Armamos los bloques y botones según el tipo de recurso
                                                 String etiquetaTipo = "";
@@ -424,7 +436,8 @@
 
                                                 String itemHTML = "<div class='archivo-box'>" +
                                                                   etiquetaTipo +
-                                                                  "<span class='text-white' style='font-size: 0.9rem;'>" + nombreArc + "</span>" +
+                                                                  "<div class='text-white fw-semibold' style='font-size: 0.92rem;'>" + nombreArc + "</div>" +
+                                                                  descHTML +
                                                                   botones + 
                                                                   "</div>";
 

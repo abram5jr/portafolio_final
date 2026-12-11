@@ -25,6 +25,8 @@ public class EditarArchivoServlet extends HttpServlet {
         String nuevaSemana = request.getParameter("semanaEdit");
         String nuevaCategoria = request.getParameter("categoriaEdit");
         String nuevoTitulo = request.getParameter("tituloEdit");
+        String nuevaDescripcion = request.getParameter("descripcionEdit");
+        nuevaDescripcion = (nuevaDescripcion != null) ? nuevaDescripcion.trim() : "";
         String nuevaRuta = request.getParameter("rutaEdit");
 
         try (Connection con = new Conexion().getConnection()) {
@@ -34,22 +36,24 @@ public class EditarArchivoServlet extends HttpServlet {
                 if (!nuevaRuta.startsWith("http://") && !nuevaRuta.startsWith("https://")) {
                     nuevaRuta = "https://" + nuevaRuta;
                 }
-                String sql = "UPDATE evidencias SET semana_id=?, categoria_archivo=?, nombre_archivo=?, ruta_archivo=? WHERE id=?";
+                String sql = "UPDATE evidencias SET semana_id=?, categoria_archivo=?, nombre_archivo=?, descripcion=?, ruta_archivo=? WHERE id=?";
                 try (PreparedStatement ps = con.prepareStatement(sql)) {
                     ps.setInt(1, Integer.parseInt(nuevaSemana));
                     ps.setString(2, nuevaCategoria);
                     ps.setString(3, nuevoTitulo);
-                    ps.setString(4, nuevaRuta);
-                    ps.setInt(5, Integer.parseInt(idEvidencia));
+                    ps.setString(4, nuevaDescripcion);
+                    ps.setString(5, nuevaRuta);
+                    ps.setInt(6, Integer.parseInt(idEvidencia));
                     ps.executeUpdate();
                 }
             } else {
-                String sql = "UPDATE evidencias SET semana_id=?, categoria_archivo=?, nombre_archivo=? WHERE id=?";
+                String sql = "UPDATE evidencias SET semana_id=?, categoria_archivo=?, nombre_archivo=?, descripcion=? WHERE id=?";
                 try (PreparedStatement ps = con.prepareStatement(sql)) {
                     ps.setInt(1, Integer.parseInt(nuevaSemana));
                     ps.setString(2, nuevaCategoria);
                     ps.setString(3, nuevoTitulo);
-                    ps.setInt(4, Integer.parseInt(idEvidencia));
+                    ps.setString(4, nuevaDescripcion);
+                    ps.setInt(5, Integer.parseInt(idEvidencia));
                     ps.executeUpdate();
                 }
             }

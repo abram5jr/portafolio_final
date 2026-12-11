@@ -142,6 +142,12 @@
                         <input type="text" class="form-control" name="tituloArchivo" placeholder="Ej: App Inventario Cocharcas (.apk)" required style="background: rgba(255,255,255,0.03); border: 1px solid #444; color: #fff;">
                     </div>
 
+                    <!-- NUEVO CAMPO DE DESCRIPCIÓN -->
+                    <div class="mb-4">
+                        <label class="form-label" style="color: #bbb;">Descripción</label>
+                        <textarea class="form-control" name="descripcionArchivo" rows="3" placeholder="Describe brevemente de qué trata esta evidencia..." style="background: rgba(255,255,255,0.03); border: 1px solid #444; color: #fff;"></textarea>
+                    </div>
+
                     <!-- CONTENEDOR PARA SUBIR ARCHIVO (PDF, IMG, ZIP, APK, ETC.) -->
                     <div class="mb-5" id="bloqueArchivo">
                         <label class="form-label" style="color: #bbb;">Adjuntar Archivo (PDF, Img, ZIP, APK)</label>
@@ -184,7 +190,7 @@
                     <tbody>
                         <%
                             try (Connection con = new Conexion().getConnection()) {
-                                String sql = "SELECT s.numero_semana, s.titulo_semana, e.semana_id, e.categoria_archivo, e.nombre_archivo, e.ruta_archivo, e.id " +
+                                String sql = "SELECT s.numero_semana, s.titulo_semana, e.semana_id, e.categoria_archivo, e.nombre_archivo, e.descripcion, e.ruta_archivo, e.id " +
                                              "FROM evidencias e INNER JOIN semanas s ON e.semana_id = s.id " +
                                              "ORDER BY s.numero_semana ASC, e.id DESC";
 
@@ -199,7 +205,8 @@
                                         int numeroSemana = rs.getInt("numero_semana");
                                         String tituloSemana = rs.getString("titulo_semana");
                                         String categoria = rs.getString("categoria_archivo");
-                                        String nombreArchivo = rs.getString("nombre_archivo");
+                                        String nombreArchivo = rs.getString("nombre_archivo") != null ? rs.getString("nombre_archivo") : "";
+                                        String descripcionEvidencia = rs.getString("descripcion") != null ? rs.getString("descripcion") : "";
                                         String rutaArchivo = rs.getString("ruta_archivo") != null ? rs.getString("ruta_archivo") : "";
                                         String rutaLower = rutaArchivo.toLowerCase();
 
@@ -220,7 +227,8 @@
                                             tipoBadgeHtml = "<span class='tipo-tag' style='background: rgba(255,255,255,0.06); color: #aaa; border: 1px solid #444;'>📄 ARCHIVO</span>";
                                         }
 
-                                        String nombreSeguro = nombreArchivo != null ? nombreArchivo.replace("\"", "&quot;") : "";
+                                        String nombreSeguro = nombreArchivo.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
+                                        String descSegura = descripcionEvidencia.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
                                         String rutaSegura = rutaArchivo.replace("\"", "&quot;");
 
                                         // DISEÑO DEL SEPARADOR DESPLEGABLE NEÓN
@@ -242,8 +250,11 @@
                                 <tr class="fila-semana-<%= idSemana %> fila-evidencia" style="display: none;">
                                     <td class="ps-4">Semana <%= numeroSemana %></td>
                                     <td><span class="badge" style="<%= badgeStyle %>"><%= categoria %></span></td>
-                                    <td class="small" style="max-width: 190px; word-wrap: break-word; word-break: break-word; white-space: normal;">
-                                        <div><%= nombreArchivo %></div>
+                                    <td class="small" style="max-width: 210px; word-wrap: break-word; word-break: break-word; white-space: normal;">
+                                        <div class="text-white"><%= nombreSeguro %></div>
+                                        <% if (!descripcionEvidencia.isEmpty()) { %>
+                                            <div style="color: #888; font-size: 0.72rem; margin-top: 2px;"><%= descSegura %></div>
+                                        <% } %>
                                         <%= tipoBadgeHtml %>
                                     </td>
                                     <td class="text-end" style="white-space: nowrap;">
@@ -286,6 +297,11 @@
                                                             <div class="mb-3">
                                                                 <label class="form-label" style="color: #bbb;">TÍTULO</label>
                                                                 <input type="text" class="form-control" name="tituloEdit" value="<%= nombreSeguro %>" required style="background: #09090b; border: 1px solid #444; color: #fff;">
+                                                            </div>
+
+                                                            <div class="mb-3">
+                                                                <label class="form-label" style="color: #bbb;">DESCRIPCIÓN</label>
+                                                                <textarea class="form-control" name="descripcionEdit" rows="3" style="background: #09090b; border: 1px solid #444; color: #fff;"><%= descSegura %></textarea>
                                                             </div>
 
                                                             <div class="mb-4">
